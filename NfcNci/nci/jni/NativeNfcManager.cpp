@@ -1874,6 +1874,11 @@ static void nfcManager_configNfccConfigControl(bool flag) {
     // configure NFCC_CONFIG_CONTROL- NFCC allowed to manage RF configuration.
     if (NFC_GetNCIVersion() != NCI_VERSION_1_0) {
         uint8_t nfa_set_config[] = { 0x00 };
+        char sak_override[PROPERTY_VALUE_MAX] = {};
+        if (flag && property_get("sys.smgtools.nfc_sak", sak_override, "") > 0 &&
+            sak_override[0] != '\0') {
+            flag = false;
+        }
 
         nfa_set_config[0] = (flag == true ? 1 : 0);
         gMutexConfig.lock();

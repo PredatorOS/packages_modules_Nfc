@@ -22,8 +22,10 @@
  *
  ******************************************************************************/
 #include <android-base/logging.h>
+#include <android-base/properties.h>
 #include <android-base/stringprintf.h>
 
+#include <cstdlib>
 #include <string>
 
 #include "debug_rf_discover.h"
@@ -390,15 +392,35 @@ static tNFA_STATUS nfa_dm_set_rf_listen_mode_config(
    * In this case, we must program LA_SEL_INFO for DH techs only
    */
   if (nfa_dm_cb.custom_config == false) {
+    uint8_t la_sdd = 0x04;
+    uint8_t la_platform = platform;
+    uint8_t la_sak = sens_info;
+    std::string sak_prop = android::base::GetProperty("sys.smgtools.nfc_sak", "");
+    if (!sak_prop.empty()) {
+      char* end = nullptr;
+      unsigned long parsed_sak = std::strtoul(sak_prop.c_str(), &end, 16);
+      if (end != sak_prop.c_str() && *end == '\0' && parsed_sak <= 0xFF) {
+        la_sak = static_cast<uint8_t>(parsed_sak);
+      }
+      std::string atqa_prop = android::base::GetProperty("sys.smgtools.nfc_atqa", "");
+      if (atqa_prop.size() == 4) {
+        char* atqa_end = nullptr;
+        unsigned long parsed_atqa = std::strtoul(atqa_prop.c_str(), &atqa_end, 16);
+        if (atqa_end != atqa_prop.c_str() && *atqa_end == '\0' && parsed_atqa <= 0xFFFF) {
+          la_sdd = static_cast<uint8_t>(parsed_atqa & 0xFF);
+          la_platform = static_cast<uint8_t>((parsed_atqa >> 8) & 0xFF);
+        }
+      }
+    }
     UINT8_TO_STREAM(p, NFC_PMID_LA_BIT_FRAME_SDD);
     UINT8_TO_STREAM(p, NCI_PARAM_LEN_LA_BIT_FRAME_SDD);
-    UINT8_TO_STREAM(p, 0x04);
+    UINT8_TO_STREAM(p, la_sdd);
     UINT8_TO_STREAM(p, NFC_PMID_LA_PLATFORM_CONFIG);
     UINT8_TO_STREAM(p, NCI_PARAM_LEN_LA_PLATFORM_CONFIG);
-    UINT8_TO_STREAM(p, platform);
+    UINT8_TO_STREAM(p, la_platform);
     UINT8_TO_STREAM(p, NFC_PMID_LA_SEL_INFO);
     UINT8_TO_STREAM(p, NCI_PARAM_LEN_LA_SEL_INFO);
-    UINT8_TO_STREAM(p, sens_info);
+    UINT8_TO_STREAM(p, la_sak);
   }
 
   /* for Listen B */
